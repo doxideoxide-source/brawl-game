@@ -1,0 +1,398 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>Brawl Stars 2D: Beauty Edition</title>
+    <style>
+        body { margin: 0; overflow: hidden; background: #1a1a1a; font-family: 'Arial Black', sans-serif; color: white; user-select: none; touch-action: none; }
+        canvas { display: block; }
+
+        /* МЕНЮ ЛОББИ */
+        #lobby { position: absolute; inset: 0; background: radial-gradient(circle, #2989d8, #001f3f); display: flex; flex-direction: column; align-items: center; justify-content: center; z-index: 100; transition: 0.8s; }
+        
+        .tg-header { position: absolute; top: 30px; font-size: 36px; color: #f1c40f; text-shadow: 0 0 10px #f1c40f; animation: glow 2s infinite; letter-spacing: 3px; }
+        @keyframes glow { 0%, 100% { text-shadow: 0 0 10px #f1c40f; } 50% { text-shadow: 0 0 25px #fff; } }
+
+        .hero-list { display: flex; gap: 20px; margin: 30px; z-index: 10; }
+        .hero-card { 
+            width: 120px; padding: 20px; background: rgba(255,255,255,0.1); color: #fff; 
+            border-radius: 20px; border: 4px solid #fff; cursor: pointer; text-align: center; 
+            transition: 0.3s; box-shadow: 0 10px 0 rgba(0,0,0,0.3);
+        }
+        .hero-card:hover { transform: translateY(-5px); }
+        .hero-card.active { border-color: #f1c40f; background: rgba(255,255,255,0.2); box-shadow: 0 0 30px rgba(241,196,15,0.5); }
+        .hero-card b { display: block; font-size: 18px; margin-bottom: 5px; text-shadow: 2px 2px #000; }
+        
+        .btn-play { background: linear-gradient(#2ecc71, #27ae60); border: 4px solid #fff; padding: 20px 120px; font-size: 35px; border-radius: 60px; cursor: pointer; box-shadow: 0 10px 0 #1e8449; color: white; text-shadow: 2px 2px #000; transition: 0.1s; }
+        .btn-play:active { transform: translateY(10px); box-shadow: 0 0 0 #1e8449; }
+
+        /* ИГРОВОЙ ХУД */
+        #hud { position: absolute; inset: 0; pointer-events: none; display: none; }
+        .stats { position: absolute; top: 25px; left: 25px; font-size: 32px; color: #2ecc71; text-shadow: 3px 3px #000; }
+        
+        .ammo-bar { position: absolute; bottom: 40px; left: 50%; transform: translateX(-50%); display: flex; gap: 10px; }
+        .ammo-slot { width: 55px; height: 16px; background: #333; border: 3px solid #000; border-radius: 8px; overflow: hidden; box-shadow: 0 4px 0 rgba(0,0,0,0.3); }
+        .ammo-fill { width: 100%; height: 100%; background: linear-gradient(#ff9900, #d35400); }
+        
+        #ult-btn { 
+            position: absolute; bottom: 40px; right: 40px; width: 110px; height: 110px; 
+            background: rgba(0,0,0,0.6); border: 8px solid #fff; border-radius: 50%; 
+            display: flex; align-items: center; justify-content: center; pointer-events: auto; 
+            font-size: 18px; font-weight: bold; transition: 0.3s; box-shadow: 0 10px 0 rgba(0,0,0,0.3);
+        }
+        #ult-btn.ready { background: radial-gradient(#f1c40f, #f39c12); color: #000; box-shadow: 0 0 40px #fff; animation: pulseS 1s infinite; cursor: pointer; }
+        @keyframes pulseS { 0% { transform: scale(1); } 50% { transform: scale(1.1); } 100% { transform: scale(1); } }
+        
+        /* МОБИЛЬНЫЕ ДЖОЙСТИКИ */
+        .joystick-base { position: absolute; bottom: 50px; left: 50px; width: 130px; height: 130px; background: rgba(255,255,255,0.1); border-radius: 50%; border: 3px solid rgba(255,255,255,0.3); display: none; }
+        .joystick-stick { position: absolute; top: 35px; left: 35px; width: 60px; height: 60px; background: rgba(52, 152, 219, 0.7); border-radius: 50%; border: 3px solid #fff; }
+
+        #red-flash { position: absolute; inset: 0; background: rgba(255,0,0,0.3); display: none; pointer-events: none; z-index: 50; }
+    </style>
+</head>
+<body>
+
+    <div id="lobby">
+        <div class="tg-header">TG@Uamenz</div>
+        <h1 style="margin-top: 100px; font-size: 42px; text-shadow: 4px 4px #000;">ВЫБЕРИ БОЙЦА</h1>
+        <div class="hero-list">
+            <div class="hero-card active" onclick="pick('Shelly', '#9b59b6')"><b>SHELLY</b><small>Дробовик</small></div>
+            <div class="hero-card" onclick="pick('Colt', '#e74c3c')"><b>COLT</b><small>Револьверы</small></div>
+            <div class="hero-card" onclick="pick('Leon', '#2ecc71')"><b>LEON</b><small>Кинжалы</small></div>
+        </div>
+        <button class="btn-play" onclick="start()">BRAWL!</button>
+        <canvas id="lobbyHeroCanvas" width="300" height="300" style="position:absolute; bottom: 150px; pointer-events:none;"></canvas>
+    </div>
+
+    <div id="hud">
+        <div id="red-flash"></div>
+        <div class="stats">⚡ <span id="p-pwr">0</span></div>
+        <div class="ammo-bar">
+            <div class="ammo-slot"><div id="a0" class="ammo-fill"></div></div>
+            <div class="ammo-slot"><div id="a1" class="ammo-fill"></div></div>
+            <div class="ammo-slot"><div id="a2" class="ammo-fill"></div></div>
+        </div>
+        <div id="ult-btn" onclick="activateSuper()">ULTA</div>
+        
+        <div id="joy-base" class="joystick-base">
+            <div id="joy-stick" class="joystick-stick"></div>
+        </div>
+    </div>
+
+    <canvas id="game"></canvas>
+
+<script>
+    const canvas = document.getElementById('game');
+    const ctx = canvas.getContext('2d');
+    const lobbyCanvas = document.getElementById('lobbyHeroCanvas');
+    const lctx = lobbyCanvas.getContext('2d');
+    
+    let isPlaying = false, charge = 0, lobbyAng = 0;
+    let sel = { n: 'Shelly', c: '#9b59b6' };
+    let player, bots = [], boxes = [], bullets = [], drops = [];
+    let mapSize = 3500, zoneSize = 3500;
+    let keys = {}, mouse = { x: 0, y: 0, down: false };
+    let joy = { active: false, x: 0, y: 0, currX: 0, currY: 0 };
+    
+    // Свободная камера (плавная)
+    let cam = { x: 0, y: 0, targetX: 0, targetY: 0, ease: 0.1 };
+
+    function pick(n, c) {
+        sel = { n, c };
+        document.querySelectorAll('.hero-card').forEach(h => h.classList.remove('active'));
+        event.currentTarget.classList.add('active');
+    }
+
+    // Отрисовка героя в лобби (с вращением и свечением)
+    function drawLobbyHero() {
+        if(isPlaying) return;
+        lctx.clearRect(0, 0, lobbyCanvas.width, lobbyCanvas.height);
+        lobbyAng += 0.02;
+        
+        let cx = lobbyCanvas.width/2;
+        let cy = lobbyCanvas.height/2;
+        
+        lctx.save();
+        lctx.translate(cx, cy);
+        
+        // Красивое свечение вокруг
+        lctx.shadowBlur = 40;
+        lctx.shadowColor = sel.c;
+        lctx.fillStyle = "rgba(0,0,0,0.5)";
+        lctx.beginPath(); lctx.arc(0, 0, 70, 0, Math.PI*2); lctx.fill();
+        lctx.shadowBlur = 0;
+        
+        lctx.rotate(lobbyAng);
+        
+        // Тело героя в лобби (крупнее)
+        lctx.fillStyle = sel.c;
+        lctx.beginPath(); lctx.arc(0, 0, 60, 0, Math.PI*2); lctx.fill();
+        lctx.strokeStyle = "white"; lctx.lineWidth = 6; lctx.stroke();
+        
+        // Пушка
+        lctx.fillStyle = "#333";
+        lctx.fillRect(20, -15, 60, 30);
+        lctx.restore();
+        
+        requestAnimationFrame(drawLobbyHero);
+    }
+    drawLobbyHero(); // Запуск отрисовки в лобби
+
+    function start() {
+        document.getElementById('lobby').style.opacity = '0';
+        setTimeout(() => document.getElementById('lobby').style.display = 'none', 800);
+        document.getElementById('hud').style.display = 'block';
+        
+        // Показываем джойстик если телефон
+        if('ontouchstart' in window) document.getElementById('joy-base').style.display = 'block';
+        
+        canvas.width = window.innerWidth; canvas.height = window.innerHeight;
+        
+        player = { 
+            x: mapSize/2, y: mapSize/2, hp: 5000, max: 5000, 
+            name: sel.n, color: sel.c, pwr: 0, ammo: [1,1,1], ang: 0 
+        };
+        
+        // Инициализация свободной камеры
+        cam.x = cam.targetX = player.x;
+        cam.y = cam.targetY = player.y;
+
+        const bNames = ["COLT", "LEON", "BROCK", "CROW", "SPIKE", "MORTIS", "BULL", "FANG"];
+        const bColors = ["#e74c3c", "#2ecc71", "#3498db", "#555", "#2d5a27", "#8e44ad", "#d35400", "#f1c40f"];
+        for(let i=0; i<bNames.length; i++) {
+            bots.push({
+                x: Math.random()*mapSize, y: Math.random()*mapSize,
+                hp: 4500, max: 4500, name: bNames[i], color: bColors[i], pwr: 0, ang: 0, lastS: 0
+            });
+        }
+        for(let i=0; i<50; i++) boxes.push({ x: Math.random()*mapSize, y: Math.random()*mapSize, hp: 1600 });
+        
+        isPlaying = true;
+        requestAnimationFrame(loop);
+    }
+
+    function drawEntity(u, isP) {
+        ctx.save();
+        ctx.translate(u.x, u.y);
+        
+        // Плавная подсветка игрока (Selection Glow)
+        if(isP) {
+            ctx.shadowBlur = 30;
+            ctx.shadowColor = "#fff";
+        }
+
+        // Тело 
+        ctx.save();
+        ctx.rotate(u.ang);
+        
+        // Объемный градиент для тела
+        let grad = ctx.createRadialGradient(0, 0, 10, 0, 0, 32);
+        grad.addColorStop(0, "#fff"); grad.addColorStop(1, u.color);
+        ctx.fillStyle = grad;
+        
+        ctx.beginPath(); ctx.arc(0, 0, 32, 0, Math.PI*2); ctx.fill();
+        ctx.strokeStyle = isP ? "white" : "black"; ctx.lineWidth = isP ? 4 : 3; ctx.stroke();
+        
+        // Пушка
+        ctx.fillStyle = "#222"; ctx.fillRect(12, -12, 40, 24);
+        ctx.restore();
+        
+        ctx.shadowBlur = 0; // Отключаем свечение для остального
+
+        // Тень под ногами
+        ctx.fillStyle = "rgba(0,0,0,0.2)"; ctx.beginPath(); ctx.ellipse(0, 20, 35, 12, 0, 0, Math.PI*2); ctx.fill();
+
+        // Красивая полоска жизни
+        const bw = 90, bh = 14;
+        ctx.fillStyle = "rgba(0,0,0,0.6)"; ctx.fillRect(-bw/2, -75, bw, bh);
+        
+        ctx.fillStyle = isP ? "#2ecc71" : "#e74c3c";
+        ctx.fillRect(-bw/2 + 2, -75 + 2, (u.hp/u.max)*(bw-4), bh-4);
+        
+        ctx.fillStyle = "#fff"; ctx.font = "bold 16px Arial"; ctx.textAlign = "center";
+        ctx.fillText(`${u.name} [${u.pwr}]`, 0, -85);
+        ctx.restore();
+    }
+
+    function loop() {
+        if(!isPlaying) return;
+        ctx.clearRect(0,0,canvas.width, canvas.height);
+
+        // Движение (Плавное, с ПК или Джойстика)
+        let speed = 8.5;
+        let vx = 0, vy = 0;
+        if(joy.active) {
+            vx = player.vx * speed; vy = player.vy * speed;
+        } else {
+            if(keys['KeyW']) vy = -speed; if(keys['KeyS']) vy = speed;
+            if(keys['KeyA']) vx = -speed; if(keys['KeyD']) vx = speed;
+        }
+        player.x += vx; player.y += vy;
+
+        // Поворот всегда к прицелу
+        player.ang = Math.atan2(mouse.y - canvas.height/2, mouse.x - canvas.width/2);
+
+        // Зона сужается
+        zoneSize -= 0.35;
+        if(Math.hypot(player.x - mapSize/2, player.y - mapSize/2) > zoneSize/2) {
+            player.hp -= 5;
+            document.getElementById('red-flash').style.display = 'block';
+            setTimeout(() => document.getElementById('red-flash').style.display = 'none', 60);
+        }
+
+        // Перезарядка
+        player.ammo.forEach((v, i) => { if(v < 1) player.ammo[i] += 0.015; document.getElementById(`a${i}`).style.width = (player.ammo[i]*100) + "%"; });
+
+        // ЛОГИКА СВОБОДНОЙ КАМЕРЫ (СЛЕЖЕНИЕ)
+        cam.targetX = player.x; cam.targetY = player.y;
+        cam.x += (cam.targetX - cam.x) * cam.ease;
+        cam.y += (cam.targetY - cam.y) * cam.ease;
+
+        ctx.save();
+        // Применяем трансформацию камеры
+        ctx.translate(canvas.width/2 - cam.x, canvas.height/2 - cam.y);
+
+        // Красивая Карта (текстура плитки)
+        ctx.fillStyle = "#3d5c2d"; ctx.fillRect(0,0,mapSize,mapSize);
+        ctx.strokeStyle = "rgba(255,255,255,0.05)"; ctx.lineWidth = 2;
+        for(let i=0; i<mapSize; i+=100) { ctx.beginPath(); ctx.moveTo(i, 0); ctx.lineTo(i, mapSize); ctx.stroke(); ctx.moveTo(0, i); ctx.lineTo(mapSize, i); ctx.stroke(); }
+        
+        // Граница ядовитой Зоны
+        ctx.strokeStyle = "rgba(200, 0, 255, 0.6)"; ctx.lineWidth = 25;
+        ctx.shadowBlur = 20; ctx.shadowColor = "#f0f";
+        ctx.beginPath(); ctx.arc(mapSize/2, mapSize/2, zoneSize/2, 0, Math.PI*2); ctx.stroke();
+        ctx.shadowBlur = 0;
+
+        // Ящики (красивые)
+        boxes = boxes.filter(b => {
+            let gradB = ctx.createLinearGradient(b.x-35, b.y-35, b.x+35, b.y+35);
+            gradB.addColorStop(0, "#a0522d"); gradB.addColorStop(1, "#8b4513");
+            ctx.fillStyle = gradB; ctx.fillRect(b.x-35, b.y-35, 70, 70);
+            ctx.strokeStyle = "#fff"; ctx.lineWidth=2; ctx.strokeRect(b.x-35, b.y-35, 70, 70);
+            return b.hp > 0;
+        });
+
+        // Банки
+        drops = drops.filter(d => {
+            ctx.fillStyle = "#0f0"; ctx.shadowBlur=15; ctx.shadowColor="#0f0";
+            ctx.beginPath(); ctx.arc(d.x, d.y, 18, 0, Math.PI*2); ctx.fill();
+            ctx.shadowBlur=0;
+            if(Math.hypot(player.x-d.x, player.y-d.y) < 55) { player.pwr++; player.hp += 400; player.max += 400; return false; }
+            return true;
+        });
+
+        // Пули (со шлейфом)
+        bullets = bullets.filter(b => {
+            b.x += Math.cos(b.a) * 26; b.y += Math.sin(b.a) * 26; b.d += 26;
+            
+            ctx.fillStyle = b.isP ? "white" : "#f1c40f";
+            ctx.shadowBlur = 10; ctx.shadowColor = b.isP ? "white" : "#f1c40f";
+            ctx.beginPath(); ctx.arc(b.x, b.y, 12, 0, Math.PI*2); ctx.fill();
+            ctx.shadowBlur = 0;
+            
+            if(b.isP) {
+                bots.forEach(bot => { if(Math.hypot(b.x-bot.x, b.y-bot.y) < 45) { bot.hp -= 950; b.d = 999; if(charge < 100) charge += 12; } });
+                boxes.forEach(bx => { if(Math.hypot(b.x-bx.x, b.y-bx.y) < 45) { bx.hp -= 500; b.d = 999; if(bx.hp<=0) drops.push({x:bx.x, y:bx.y}); } });
+            } else {
+                if(Math.hypot(b.x-player.x, b.y-player.y) < 45) { player.hp -= 650; b.d = 999; }
+            }
+            return b.d < 700;
+        });
+
+        // Боты
+        bots = bots.filter(bot => {
+            let d = Math.hypot(player.x-bot.x, player.y-bot.y);
+            if(d < 600) {
+                bot.ang = Math.atan2(player.y-bot.y, player.x-bot.x);
+                if(Date.now() - bot.lastS > 1600) {
+                    bullets.push({x:bot.x, y:bot.y, a:bot.ang, d:0, isP:false});
+                    bot.lastS = Date.now();
+                }
+            }
+            drawEntity(bot, false);
+            return bot.hp > 0;
+        });
+
+        drawEntity(player, true);
+        ctx.restore();
+
+        // UI Updates
+        document.getElementById('p-pwr').innerText = player.pwr;
+        const ub = document.getElementById('ult-btn');
+        if(charge >= 100) ub.classList.add('ready'); else ub.classList.remove('ready');
+
+        if(player.hp <= 0) { alert("GG! TG@Uamenz"); location.reload(); }
+        else if(bots.length === 0) { alert("VICTORY! TG@Uamenz"); location.reload(); }
+        else requestAnimationFrame(loop);
+    }
+
+    // Управление (Мышь/ПК)
+    window.onmousemove = e => { if(!isPlaying) return; mouse.x = e.clientX; mouse.y = e.clientY; };
+    window.onmousedown = e => { if(!isPlaying) return; if(e.target.id === 'ult-btn') return; shoot(); };
+    window.onkeydown = e => keys[e.code] = true;
+    window.onkeyup = e => keys[e.code] = false;
+
+    // Управление (Телефон/Сенсор)
+    const joyBase = document.getElementById('joy-base');
+    const joyStick = document.getElementById('joy-stick');
+
+    window.ontouchstart = e => {
+        if(!isPlaying) return;
+        let t = e.touches[0];
+        // Если нажали слева — активируем джойстик ходьбы
+        if(t.clientX < canvas.width / 2) {
+            joy.active = true; joy.x = t.clientX; joy.y = t.clientY;
+            joyBase.style.left = (t.clientX - 65) + 'px';
+            joyBase.style.bottom = (canvas.height - t.clientY - 65) + 'px';
+            joyBase.style.display = 'block';
+        } else {
+            // Если справа — стреляем туда, куда нажали
+            mouse.x = t.clientX; mouse.y = t.clientY;
+            shoot();
+        }
+    };
+    window.ontouchmove = e => {
+        if(!isPlaying) return;
+        let t = e.touches[0];
+        if(joy.active && t.clientX < canvas.width / 2) {
+            let dx = t.clientX - joy.x; let dy = t.clientY - joy.y;
+            let dist = Math.hypot(dx, dy);
+            let maxD = 50;
+            if(dist > maxD) { dx = dx/dist*maxD; dy = dy/dist*maxD; }
+            joyStick.style.transform = `translate(${dx}px, ${dy}px)`;
+            // Переводим в вектор движения для игрока
+            player.vx = dx/maxD; player.vy = dy/maxD;
+        }
+    };
+    window.ontouchend = e => {
+        joy.active = false; player.vx = 0; player.vy = 0;
+        joyBase.style.display = 'none';
+        joyStick.style.transform = 'translate(0,0)';
+    };
+
+    function shoot() {
+        for(let i=0; i<3; i++) {
+            if(player.ammo[i] >= 1) {
+                player.ammo[i] = 0;
+                let a = player.ang;
+                if(player.name === 'Shelly') {
+                    for(let j=-2; j<=2; j++) bullets.push({x:player.x, y:player.y, a:a + j*0.15, d:0, isP:true});
+                } else if(player.name === 'Colt') {
+                    for(let j=0; j<6; j++) setTimeout(() => bullets.push({x:player.x, y:player.y, a:a, d:0, isP:true}), j*80);
+                } else {
+                    bullets.push({x:player.x, y:player.y, a:a, d:0, isP:true});
+                }
+                break;
+            }
+        }
+    }
+
+    function activateSuper() {
+        if(charge < 100) return;
+        charge = 0;
+        for(let i=0; i<24; i++) bullets.push({x:player.x, y:player.y, a: (Math.PI*2/24)*i, d:0, isP:true});
+    }
+</script>
+</body>
+</html>
